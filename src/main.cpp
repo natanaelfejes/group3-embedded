@@ -1,5 +1,4 @@
-#include "stdio.h"
-#include <iostream>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                 
 #include "hardware/gpio.h"
 #include "pico/stdlib.h"
 #include "pico/stdlib.h"
@@ -8,10 +7,10 @@
 #include "pico/status_led.h"
 #include "wifi-connector.h"
 #include "wifi-props.h"
+#include "desk-service.h"
+#include <string>
+#include <optional>
 
-constexpr uint LED_PIN = 7;
-constexpr uint BUTTON_PIN = 10;
-    
 
 int main()
 {
@@ -19,7 +18,6 @@ int main()
 
     stdio_init_all();
    
-    // Has to stay, to ensure the connector is alive
     if (cyw43_arch_init() != 0)
     {
         printf("Failed to connect \n");
@@ -36,6 +34,23 @@ int main()
             return 1;
         }
         
+        std::optional<std::vector<std::string>> desk_ids = get_desk_data();
+
+        if (!desk_ids.has_value())
+        {
+            printf("Failed to retrieve desk data\n");
+        }
+        else
+        {
+            for (const auto& id : desk_ids.value())
+            {
+                // mAKES some smaple put requests for each desk. TESTING ONLY
+                printf("Desk ID: %s\n", id.c_str());
+                err_t result = set_desk_height(id, 1000);
+
+                printf("PUT request result: %d\n",static_cast<int>(result));
+            }
+        }
 
         sleep_ms(200);
     }
