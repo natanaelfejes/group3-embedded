@@ -37,6 +37,7 @@ void desk_height_init()
     adc_init();
     adc_gpio_init(POT_PIN);
     adc_select_input(POT_ADC_INPUT);
+    last_knob_level = adc_read() >> DROPPED_BITS;
 
     gpio_init(RETURN_BUTTON_PIN);
     gpio_set_dir(RETURN_BUTTON_PIN, GPIO_IN);
@@ -49,8 +50,10 @@ void desk_height_init()
     std::cout << "Saved position: " << saved_position * 100 << "%" << std::endl;
 }
 
-void desk_height_update()
+bool desk_height_update()
 {
+    const int previous_level = desired_level;
+
     // Knob turned 
     const int raw = adc_read();              // 12-bit, 0..4095
     const int level = raw >> DROPPED_BITS;   // 7-bit, 0..LEVEL_MAX
@@ -71,6 +74,8 @@ void desk_height_update()
                   << "  (saved " << saved_position << ", level " << desired_level << ")" << std::endl;
     }
     button_was_pressed = pressed;
+
+    return desired_level != previous_level;
 }
 
 float get_desk_desired_position()
