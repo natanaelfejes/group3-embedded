@@ -38,7 +38,7 @@ int connect_to_wifi(Wifi_State* connection_status_flag)
     if(result != 0) 
     {
         *connection_status_flag = Wifi_State::Failed;
-        std::cout << "Failed to connect to wifi %d" << result << std::endl;
+        std::cout << "Failed to connect to wifi " << result << std::endl;
 
         // result = -2 means Timeout Error
         if(result == -2) {
@@ -58,7 +58,7 @@ int connect_to_wifi(Wifi_State* connection_status_flag)
     }
     
     *connection_status_flag = Wifi_State::Connected;
-
+    used_wifi_recconection_retries = 0;
     std::cout << "Connected to WIFI" << std::endl;
     sleep_ms(30);
     return 0;
@@ -90,6 +90,13 @@ void check_wifi_presistence(Wifi_State* connection_status_flag)
 
     if(wifi_presistence_status == -1) 
     {
+        
+        *connection_status_flag = Wifi_State::Failed;
+    }
+
+    if(wifi_presistence_status == -2) 
+    {
+        std::cout << "Connection failed. No Network" << std::endl;
         *connection_status_flag = Wifi_State::Failed;
     }
 }
