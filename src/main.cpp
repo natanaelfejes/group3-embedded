@@ -1,7 +1,6 @@
                                                                                                                                                                                                                                                                                                                                                                                                                                                  
 #include "hardware/gpio.h"
 #include "pico/stdlib.h"
-#include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
 #include "pico/multicore.h"
 #include "pico/status_led.h"
@@ -10,11 +9,18 @@
 #include "desk-service.h"
 #include <string>
 #include <optional>
+#include <iostream>
+#include "desk-height.h"
 
+// Example desk height boundaries in millimetres
+constexpr int MIN_DESK_HEIGHT = 600;
+constexpr int MAX_DESK_HEIGHT = 1250;
 
 int main()
 {
     Wifi_Status wifi_connection_status; 
+
+    
 
     stdio_init_all();
    
@@ -25,8 +31,12 @@ int main()
     }
     cyw43_arch_enable_sta_mode();
 
+    desk_height_init();
+    std::cout << "Turn the knob to set the desired position, press the button to return to the original \n" << std::endl;
+
     while (true) 
     { 
+        bool position_changed = desk_height_update();
         int connect_to_wi_fi = poll_wifi_connector(wifi_connection_status);
 
         if(connect_to_wi_fi  == 1) 
@@ -35,8 +45,18 @@ int main()
         }
         
         // Second check of the wifi status -- That can later be changed to a check, if there is internet or not
-        if(wifi_connection_status.current_state == Wifi_State::Connected ) 
+        if(position_changed && wifi_connection_status.current_state == Wifi_State::Connected ) 
         {
+            //retrieves the updated position
+            const float current_position = get_desk_desired_position();
+
+            //cnvert the position to millimetres
+            const int desired_height = static_cast<int>(
+                MIN_DESK_HEIGHT +
+                current_position * (MAX_DESK_HEIGHT - MIN_DESK_HEIGHT)
+                + 0.5f
+            );
+
             std::optional<std::vector<std::string>> desk_ids = get_desk_data();
 
             if (!desk_ids.has_value())
@@ -49,7 +69,7 @@ int main()
                 {
                     // mAKES some smaple put requests for each desk. TESTING ONLY
                     printf("Desk ID: %s\n", id.c_str());
-                    err_t result = set_desk_height(id, 1000);
+                    err_t result = set_desk_height(id, desired_height);
 
                     printf("PUT request result: %d\n",static_cast<int>(result));
                 }
