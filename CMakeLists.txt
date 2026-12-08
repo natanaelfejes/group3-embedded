@@ -45,11 +45,7 @@ set(CMAKE_CXX_STANDARD 17)
 pico_sdk_init()
 
 # TODO - Make sure the file is properly defined and configured with what's needed
-<<<<<<< HEAD
-add_executable(desk_pico src/main.cpp src/desk-height.cpp src/wifi-connector.cpp  src/api-service.cpp src/desk-service.cpp)
-=======
-add_executable(desk_pico src/main.cpp src/desk-height.cpp)
->>>>>>> main
+add_executable(desk_pico src/main.cpp src/desk-height.cpp src/wifi-connector.cpp  src/api-service.cpp  src/desk-service.cpp)
 
 target_link_libraries(desk_pico
         PRIVATE 
