@@ -6,6 +6,8 @@
 #include <vector>
 #include <string>
 #include <optional>
+#include <cstring>
+#include <cstdlib>
 
 const char *SERVER_NAME = "server domain here"; //JUST FOR TESTING
 const char *SERVER_IP = "server ip here"; //JUST FOR TESTING
@@ -93,6 +95,35 @@ std::optional<std::vector<std::string>> get_desk_data()
         }
 
         return std::nullopt;
+}
+
+// Reads a desk's current height from its state, e.g. {"position_mm":680,...}. Returns -1 if it fails.
+int get_desk_height(const std::string& desk_id)
+{
+    static HttpResponse response;
+    const std::string uri = "/api/desks/" + desk_id + "/state";
+    const char* key = "\"position_mm\":";
+
+    if (make_get_request(SERVER_NAME, PORT, uri.c_str(), response) == ERR_OK)
+    {
+        // Wait until the whole answer has arrived
+        bool completed = false;
+        while (!completed)
+        {
+            sleep_ms(10);
+            cyw43_arch_lwip_begin();
+            completed = response.completed;
+            cyw43_arch_lwip_end();
+        }
+
+        // Find the key in the answer, then read the number right after it
+        const char* found = strstr(response.body, key);
+        if (response.result == HTTPC_RESULT_OK && response.status_code == 200 && found != nullptr)
+            return atoi(found + strlen(key));
+    }
+
+    printf("Could not read the height of desk %s\n", desk_id.c_str());
+    return -1;
 }
 
 err_t set_desk_height(const std::string& desk_id, int height_mm)
