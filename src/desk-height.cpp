@@ -16,7 +16,6 @@ namespace
     // if the difference between current status and desired is under this number, the desk doesnt move
     constexpr int ERROR_LEVEL = 2;  
 
-    float saved_position = 0.0f; // 0.0 .. 1.0, converted to a level when used
     int desired_level = 0;      
     int last_knob_level = 0;    
     bool button_was_pressed = false;
@@ -25,11 +24,6 @@ namespace
     {
         return static_cast<float>(level) / LEVEL_MAX;
     }
-
-    int as_level(float position)
-    {
-        return static_cast<int>(position * LEVEL_MAX + 0.5f);
-    }
 }
 
 void desk_height_init()
@@ -37,6 +31,7 @@ void desk_height_init()
     adc_init();
     adc_gpio_init(POT_PIN);
     adc_select_input(POT_ADC_INPUT);
+    last_knob_level = adc_read() >> DROPPED_BITS;
 
     gpio_init(RETURN_BUTTON_PIN);
     gpio_set_dir(RETURN_BUTTON_PIN, GPIO_IN);
@@ -44,13 +39,12 @@ void desk_height_init()
 
     // Print positions as 0.000 .. 1.000.
     std::cout << std::fixed << std::setprecision(3);
-
-    desired_level = as_level(saved_position);
-    std::cout << "Saved position: " << saved_position * 100 << "%" << std::endl;
 }
 
-void desk_height_update()
+bool desk_height_update()
 {
+    const int previous_level = desired_level;
+
     // Knob turned 
     const int raw = adc_read();              // 12-bit, 0..4095
     const int level = raw >> DROPPED_BITS;   // 7-bit, 0..LEVEL_MAX
@@ -62,15 +56,14 @@ void desk_height_update()
                   << "  (raw: " << raw << ", level - "<<DROPPED_BITS<<" bits dropped " << level << ")" << std::endl;
     }
 
-    // Return button pressed
-    const bool pressed = gpio_get(RETURN_BUTTON_PIN);
-    if (pressed && !button_was_pressed)
-    {
-        desired_level = as_level(saved_position);
-        std::cout << "Returning to saved position: " << as_fraction(desired_level) * 100 << "%"
-                  << "  (saved " << saved_position << ", level " << desired_level << ")" << std::endl;
-    }
-    button_was_pressed = pressed;
+    return desired_level != previous_level;
+}
+
+bool return_button_pressed()
+{
+    const bool was_pressed = button_was_pressed;
+    button_was_pressed = gpio_get(RETURN_BUTTON_PIN);
+    return button_was_pressed && !was_pressed;
 }
 
 float get_desk_desired_position()
