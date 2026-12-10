@@ -91,12 +91,16 @@ err_t make_get_request(const char *server_name, int port, const char *uri, HttpR
 err_t make_put_request(const char* server_name, int port, const char* uri, const char* body)
 {
     static char request[1024];
-    static bool busy = false;
+    static volatile bool busy = false;
 
     ip_addr_t address;
 
     if (!ipaddr_aton(server_name, &address))
         return ERR_ARG;
+
+    // Wait up to 5 s for the previous PUT request to finish.
+    for (int waited_ms = 0; busy && waited_ms < 5000; waited_ms += 10)
+        sleep_ms(10);
 
     cyw43_arch_lwip_begin();
 
