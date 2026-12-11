@@ -25,7 +25,12 @@ set(ENV_FILE "${CMAKE_CURRENT_SOURCE_DIR}/.env")
 
 # checks if the env file even exists
 if(NOT EXISTS "${ENV_FILE}")
-    message(FATAL_ERROR ".env file not found")
+    set(WIFI_SSID "DEFAULT_SSID")
+    set(WIFI_PASSWORD "DEFAULT_PASSWORD")
+    set(SERVER_NAME "spg3.nfejes.me")
+    set(SERVER_IP "4.233.89.145")
+    set(SERVER_PORT 8800)
+    set(SERVER_DESKS_URI "/api/desks/")
 endif()
 
 set_property(DIRECTORY APPEND PROPERTY
