@@ -7,12 +7,8 @@
 #include "pico/stdlib.h"
 #include "pico/stdlib.h"
 
-const char *WIFI_SSID = "SSID Here"; //JUST FOR TESTING
-const char *WIFI_PASSWORD = "PASS HERE"; //JUST FOR TESTING
-
-
-constexpr uint32_t WIFI_PRESISTENCE_CHECK_INTERVAL_MS = 2000;
-constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 5000;
+constexpr uint32_t WIFI_PRESISTENCE_CHECK_INTERVAL_MS = 5000;
+constexpr uint32_t WIFI_RETRY_INTERVAL_MS = 30000;
 
 constexpr uint MAX_WIFI_RETRIES = 5;
 int used_wifi_recconection_retries = 0;
@@ -32,7 +28,7 @@ int connect_to_wifi(Wifi_State* connection_status_flag)
 
     *connection_status_flag = Wifi_State::Connecting;
 
-    int result = cyw43_arch_wifi_connect_timeout_ms(WIFI_SSID, WIFI_PASSWORD, CYW43_AUTH_WPA2_AES_PSK, 20000);
+    int result = cyw43_arch_wifi_connect_timeout_ms(config::wifi_ssid, config::wifi_password, CYW43_AUTH_WPA2_AES_PSK, 20000);
  
     // if result != 0 means the attempt failed
     if(result != 0) 

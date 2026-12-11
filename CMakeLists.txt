@@ -20,6 +20,39 @@ set(toolchainVersion 15_2_Rel1)
 set(picotoolVersion 2.3.1)
 set(picoVscode ${USERHOME}/.pico-sdk/cmake/pico-vscode.cmake)
 
+# Sets the needed CMAKE variables from env file
+set(ENV_FILE "${CMAKE_CURRENT_SOURCE_DIR}/.env")
+
+# checks if the env file even exists
+if(NOT EXISTS "${ENV_FILE}")
+    message(FATAL_ERROR ".env file not found")
+endif()
+
+set_property(DIRECTORY APPEND PROPERTY
+    CMAKE_CONFIGURE_DEPENDS "${ENV_FILE}"
+)
+
+# reads the env file
+file(STRINGS "${ENV_FILE}" ENV_VARIABLES)
+
+foreach(ENV_VARIABLE IN LISTS ENV_VARIABLES)
+    if(ENV_VARIABLE MATCHES "^([A-Za-z_][A-Za-z0-9_]*)=(.*)$")
+        set(${CMAKE_MATCH_1} "${CMAKE_MATCH_2}")
+    endif()
+endforeach()
+
+foreach(REQUIRED_VAR IN ITEMS
+    WIFI_SSID
+    WIFI_PASSWORD
+    SERVER_NAME
+    SERVER_IP
+    SERVER_PORT
+    SERVER_DESKS_URI
+)
+    if(NOT DEFINED ${REQUIRED_VAR} OR "${${REQUIRED_VAR}}" STREQUAL "")
+        message(FATAL_ERROR "Missing configuration: ${REQUIRED_VAR}")
+    endif()
+endforeach()
 
 include(pico_sdk_import.cmake)
 
@@ -60,6 +93,15 @@ target_link_libraries(desk_pico
 
 target_include_directories(desk_pico PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+target_compile_definitions(desk_pico PRIVATE
+    WIFI_SSID="${WIFI_SSID}"
+    WIFI_PASSWORD="${WIFI_PASSWORD}" 
+    SERVER_NAME="${SERVER_NAME}"
+    SERVER_IP="${SERVER_IP}"
+    SERVER_PORT=${SERVER_PORT}
+    SERVER_DESKS_URI="${SERVER_DESK_URI}"
 )
 
 pico_enable_stdio_usb(desk_pico 1)

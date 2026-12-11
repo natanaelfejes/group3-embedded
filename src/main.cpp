@@ -47,6 +47,7 @@ int main()
         // Second check of the wifi status -- That can later be changed to a check, if there is internet or not
         if(position_changed && wifi_connection_status.current_state == Wifi_State::Connected ) 
         {
+            sleep_ms(300);
             //retrieves the updated position
             const float current_position = get_desk_desired_position();
 
