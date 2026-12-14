@@ -31,7 +31,7 @@ if(NOT EXISTS "${ENV_FILE}")
     set(SERVER_IP "4.233.89.145")
     set(SERVER_PORT 8800)
     set(SERVER_DESKS_URI "/api/desks/")
-endif()
+else()
 
 set_property(DIRECTORY APPEND PROPERTY
     CMAKE_CONFIGURE_DEPENDS "${ENV_FILE}"
@@ -45,6 +45,7 @@ foreach(ENV_VARIABLE IN LISTS ENV_VARIABLES)
         set(${CMAKE_MATCH_1} "${CMAKE_MATCH_2}")
     endif()
 endforeach()
+endif()
 
 foreach(REQUIRED_VAR IN ITEMS
     WIFI_SSID
@@ -106,7 +107,7 @@ target_compile_definitions(desk_pico PRIVATE
     SERVER_NAME="${SERVER_NAME}"
     SERVER_IP="${SERVER_IP}"
     SERVER_PORT=${SERVER_PORT}
-    SERVER_DESKS_URI="${SERVER_DESK_URI}"
+    SERVER_DESKS_URI="${SERVER_DESKS_URI}"
 )
 
 pico_enable_stdio_usb(desk_pico 1)

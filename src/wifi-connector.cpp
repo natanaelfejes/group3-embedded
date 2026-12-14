@@ -3,6 +3,7 @@
 #include "pico/cyw43_arch.h"
 #include "wifi-connector.h"
 #include "wifi-props.h"
+#include "config.h"
 #include <iostream>
 #include "pico/stdlib.h"
 #include "pico/stdlib.h"
