@@ -1,16 +1,14 @@
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
 #include "pico/status_led.h"
-#include "wifi-connector.h"
+#include "pico/time.h"
 #include "api-service.h"
 #include <vector>
 #include <string>
 #include <optional>
+#include "config.h"
 
-const char *SERVER_NAME = "server domain here"; //JUST FOR TESTING
-const char *SERVER_IP = "server ip here"; //JUST FOR TESTING
-const char *URI = "/api/desks/"; //TESTING
-const int PORT = 80; //TESTING
+const int PORT = 80;
 
 std::vector<std::string> extract_ids(const char* body)
 {
@@ -45,23 +43,33 @@ std::optional<std::vector<std::string>> get_desk_data()
 {
         static HttpResponse response;
 
-        err_t result = make_get_request(SERVER_NAME, PORT, URI, response);
+        err_t result = make_get_request(config::server_name, PORT, config::server_desk_uri, response);
 
         if (result == ERR_OK)
         {
+            absolute_time_t timeout = make_timeout_time_ms(5000);
+            bool completed = false;
+
             // It is waiting till the whole responses finished, without closing the connection
-            while (true)
+            while (!time_reached(timeout))
             {
-                cyw43_arch_poll();
 
                 cyw43_arch_lwip_begin();
-                bool completed = response.completed;
+                completed = response.completed;
                 cyw43_arch_lwip_end();
 
-                if (completed)
+                if (completed) {
                     break;
+                
+                }
 
                 sleep_ms(10);
+            }
+
+            if (!completed)
+            {
+                printf("[HTTP] Request timed out\n");
+                return std::nullopt;
             }
 
             if (response.result == HTTPC_RESULT_OK && response.status_code == 200 && !response.overflow)
@@ -98,14 +106,14 @@ std::optional<std::vector<std::string>> get_desk_data()
 err_t set_desk_height(const std::string& desk_id, int height_mm)
 {
     // Construct the endpoint dynamically.
-    std::string uri = "/api/desks/" + desk_id + "/position";
+    std::string uri = config::server_desk_uri + desk_id + "/position";
 
     // Construct the JSON request body.
     std::string body = "{\"position_mm\": " +
                        std::to_string(height_mm) + "}";
 
     return make_put_request(
-        SERVER_IP,
+        config::server_ip,
         PORT,
         uri.c_str(),
         body.c_str()
