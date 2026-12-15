@@ -32,10 +32,7 @@ int main()
     cyw43_arch_enable_sta_mode();
 
     desk_height_init();
-    std::cout << "Turn the knob to set the desired position, press the button to return to the original \n" << std::endl;
-
-    // Heights of the desks before the knob was first turned, so the return button can send them back
-    std::vector<std::pair<std::string, int>> previous_heights;
+    std::cout << "Turn the knob to set the desired position, press the button to return to the saved positions \n" << std::endl;
 
     while (true) 
     { 
@@ -69,15 +66,6 @@ int main()
             }
             else
             {
-                // First turn since start-up or the last return: remember where every desk is now
-                if (previous_heights.empty())
-                    for (const auto& id : desk_ids.value())
-                    {
-                        int height = get_desk_height(id);
-                        if (height != -1)
-                            previous_heights.emplace_back(id, height);
-                    }
-
                 for (const auto& id : desk_ids.value())
                 {
                     // mAKES some smaple put requests for each desk. TESTING ONLY
@@ -89,11 +77,20 @@ int main()
             }
         }
 
+        // Every desk goes back to the height its user last set on the website
         if(return_pressed && wifi_connection_status.current_state == Wifi_State::Connected)
         {
-            for (const auto& [id, height] : previous_heights)
-                printf("Returning desk %s to %d mm: %d\n", id.c_str(), height, static_cast<int>(set_desk_height(id, height)));
-            previous_heights.clear();
+            std::optional<std::vector<SavedPosition>> saved_positions = get_saved_positions();
+
+            if (!saved_positions.has_value())
+            {
+                printf("Failed to retrieve the saved positions\n");
+            }
+            else
+            {
+                for (const auto& [desk_id, position_mm] : saved_positions.value())
+                    printf("Returning desk %s to %d mm: %d\n", desk_id.c_str(), position_mm, static_cast<int>(set_desk_height(desk_id, position_mm)));
+            }
         }
         sleep_ms(200);
     }

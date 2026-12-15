@@ -1,8 +1,8 @@
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
-#include "pico/status_led.h"
-#include "wifi-connector.h"
+#include "pico/time.h"
 #include "api-service.h"
+#include "desk-service.h"
 #include <vector>
 #include <string>
 #include <optional>
@@ -13,6 +13,8 @@ const char *SERVER_NAME = "server domain here"; //JUST FOR TESTING
 const char *SERVER_IP = "server ip here"; //JUST FOR TESTING
 const char *URI = "/api/desks/"; //TESTING
 const int PORT = 80; //TESTING
+
+constexpr uint32_t RESPONSE_TIMEOUT_MS = 5000;
 
 std::vector<std::string> extract_ids(const char* body)
 {
@@ -41,95 +43,94 @@ std::vector<std::string> extract_ids(const char* body)
 
     return ids;
 }
-  
 
-std::optional<std::vector<std::string>> get_desk_data() 
+// Reads [{"id":"cd:fb:1a:53:fb:e6","position_mm":1000},...], the answer of GET /api/desks/saved-positions
+std::vector<SavedPosition> extract_saved_positions(const char* body)
 {
-        static HttpResponse response;
+    const char* id_key = "\"id\":\"";
+    const char* position_key = "\"position_mm\":";
+    std::vector<SavedPosition> positions;
 
-        err_t result = make_get_request(SERVER_NAME, PORT, URI, response);
-
-        if (result == ERR_OK)
-        {
-            // It is waiting till the whole responses finished, without closing the connection
-            while (true)
-            {
-                cyw43_arch_poll();
-
-                cyw43_arch_lwip_begin();
-                bool completed = response.completed;
-                cyw43_arch_lwip_end();
-
-                if (completed)
-                    break;
-
-                sleep_ms(10);
-            }
-
-            if (response.result == HTTPC_RESULT_OK && response.status_code == 200 && !response.overflow)
-            {
-                //if data is received it has to be extracted 
-                 std::vector<std::string> desk_ids = extract_ids(response.body);
-
-                 return desk_ids;
-            }
-            else
-            {
-                printf("[HTTP] Request failed\n");
-
-                printf("HTTP status code: %lu\n", static_cast<unsigned long>(response.status_code));
-
-                printf("HTTP client result: %d\n", static_cast<int>(response.result));
-
-                printf("lwIP error: %d - %s\n", static_cast<int>(response.error), lwip_strerr(response.error));
-
-                printf("Received bytes: %zu\n", response.length);
-
-                printf("Buffer overflow: %s\n", response.overflow ? "Yes" : "No");
-            }
-        }
-        else
-        {
-            printf("Failed to initiate request: %d\n",
-                static_cast<int>(result));
-        }
-
-        return std::nullopt;
-}
-
-// Reads a desk's current height from its state, e.g. {"position_mm":680,...}. Returns -1 if it fails.
-int get_desk_height(const std::string& desk_id)
-{
-    static HttpResponse response;
-    const std::string uri = "/api/desks/" + desk_id + "/state";
-    const char* key = "\"position_mm\":";
-
-    if (make_get_request(SERVER_NAME, PORT, uri.c_str(), response) == ERR_OK)
+    for (const char* p = strstr(body, id_key); p != nullptr; p = strstr(p, id_key))
     {
-        // Wait until the whole answer has arrived
-        bool completed = false;
-        while (!completed)
-        {
-            sleep_ms(10);
-            cyw43_arch_lwip_begin();
-            completed = response.completed;
-            cyw43_arch_lwip_end();
-        }
+        p += strlen(id_key);
+        const char* id_end = strchr(p, '"');
+        const char* position = strstr(p, position_key);
+        if (id_end == nullptr || position == nullptr)
+            break;
 
-        // Find the key in the answer, then read the number right after it
-        const char* found = strstr(response.body, key);
-        if (response.result == HTTPC_RESULT_OK && response.status_code == 200 && found != nullptr)
-            return atoi(found + strlen(key));
+        positions.push_back({ std::string(p, id_end), atoi(position + strlen(position_key)) });
+        p = position;
     }
 
-    printf("Could not read the height of desk %s\n", desk_id.c_str());
-    return -1;
+    return positions;
+}
+
+// Sends a GET request and waits for the whole answer.
+bool get_request(const char* uri, HttpResponse& response)
+{
+    err_t result = make_get_request(SERVER_NAME, PORT, uri, response);
+    if (result != ERR_OK)
+    {
+        printf("Failed to initiate request: %d\n", static_cast<int>(result));
+        return false;
+    }
+
+    absolute_time_t timeout = make_timeout_time_ms(RESPONSE_TIMEOUT_MS);
+    bool completed = false;
+    while (!completed && !time_reached(timeout))
+    {
+        sleep_ms(10);
+        cyw43_arch_lwip_begin();
+        completed = response.completed;
+        cyw43_arch_lwip_end();
+    }
+
+    if (!completed)
+    {
+        printf("[HTTP] Request to %s timed out\n", uri);
+        return false;
+    }
+
+    if (response.result != HTTPC_RESULT_OK || response.status_code != 200 || response.overflow)
+    {
+        printf("[HTTP] Request to %s failed\n", uri);
+        printf("HTTP status code: %lu\n", static_cast<unsigned long>(response.status_code));
+        printf("HTTP client result: %d\n", static_cast<int>(response.result));
+        printf("lwIP error: %d - %s\n", static_cast<int>(response.error), lwip_strerr(response.error));
+        printf("Received bytes: %zu\n", response.length);
+        printf("Buffer overflow: %s\n", response.overflow ? "Yes" : "No");
+        return false;
+    }
+
+    return true;
+}
+
+std::optional<std::vector<std::string>> get_desk_data()
+{
+    static HttpResponse response;
+
+    if (!get_request(URI, response))
+        return std::nullopt;
+
+    return extract_ids(response.body);
+}
+
+std::optional<std::vector<SavedPosition>> get_saved_positions()
+{
+    static HttpResponse response;
+    const std::string uri = std::string(URI) + "saved-positions";
+
+    if (!get_request(uri.c_str(), response))
+        return std::nullopt;
+
+    return extract_saved_positions(response.body);
 }
 
 err_t set_desk_height(const std::string& desk_id, int height_mm)
 {
     // Construct the endpoint dynamically.
-    std::string uri = "/api/desks/" + desk_id + "/position";
+    std::string uri = URI + desk_id + "/position";
 
     // Construct the JSON request body.
     std::string body = "{\"position_mm\": " +
