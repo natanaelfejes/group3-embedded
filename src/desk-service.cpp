@@ -6,13 +6,11 @@
 #include <vector>
 #include <string>
 #include <optional>
+#include "config.h"
 #include <cstring>
 #include <cstdlib>
 
-const char *SERVER_NAME = "server domain here"; //JUST FOR TESTING
-const char *SERVER_IP = "server ip here"; //JUST FOR TESTING
-const char *URI = "/api/desks/"; //TESTING
-const int PORT = 80; //TESTING
+const int PORT = 80;
 
 constexpr uint32_t RESPONSE_TIMEOUT_MS = 5000;
 
@@ -69,7 +67,7 @@ std::vector<SavedPosition> extract_saved_positions(const char* body)
 // Sends a GET request and waits for the whole answer.
 bool get_request(const char* uri, HttpResponse& response)
 {
-    err_t result = make_get_request(SERVER_NAME, PORT, uri, response);
+    err_t result = make_get_request(config::server_name, PORT, uri, response);
     if (result != ERR_OK)
     {
         printf("Failed to initiate request: %d\n", static_cast<int>(result));
@@ -110,7 +108,7 @@ std::optional<std::vector<std::string>> get_desk_data()
 {
     static HttpResponse response;
 
-    if (!get_request(URI, response))
+    if (!get_request(config::server_desk_uri, response))
         return std::nullopt;
 
     return extract_ids(response.body);
@@ -119,7 +117,7 @@ std::optional<std::vector<std::string>> get_desk_data()
 std::optional<std::vector<SavedPosition>> get_saved_positions()
 {
     static HttpResponse response;
-    const std::string uri = std::string(URI) + "saved-positions";
+    const std::string uri = std::string(config::server_desk_uri) + "saved-positions";
 
     if (!get_request(uri.c_str(), response))
         return std::nullopt;
@@ -130,14 +128,14 @@ std::optional<std::vector<SavedPosition>> get_saved_positions()
 err_t set_desk_height(const std::string& desk_id, int height_mm)
 {
     // Construct the endpoint dynamically.
-    std::string uri = URI + desk_id + "/position";
+    std::string uri = config::server_desk_uri + desk_id + "/position";
 
     // Construct the JSON request body.
     std::string body = "{\"position_mm\": " +
                        std::to_string(height_mm) + "}";
 
     return make_put_request(
-        SERVER_IP,
+        config::server_ip,
         PORT,
         uri.c_str(),
         body.c_str()

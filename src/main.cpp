@@ -16,6 +16,9 @@
 constexpr int MIN_DESK_HEIGHT = 680;
 constexpr int MAX_DESK_HEIGHT = 1320;
 
+// Pause between the return button's desk moves, to stay under the server's rate limit
+constexpr uint32_t RETURN_REQUEST_GAP_MS = 100;
+
 int main()
 {
     Wifi_Status wifi_connection_status; 
@@ -48,6 +51,7 @@ int main()
         // Second check of the wifi status -- That can later be changed to a check, if there is internet or not
         if(position_changed && wifi_connection_status.current_state == Wifi_State::Connected ) 
         {
+            sleep_ms(300);
             //retrieves the updated position
             const float current_position = get_desk_desired_position();
 
@@ -89,7 +93,11 @@ int main()
             else
             {
                 for (const auto& [desk_id, position_mm] : saved_positions.value())
+                {
                     printf("Returning desk %s to %d mm: %d\n", desk_id.c_str(), position_mm, static_cast<int>(set_desk_height(desk_id, position_mm)));
+                    // The server allows about 10 requests per second, this allows a pause between ecah desk
+                    sleep_ms(RETURN_REQUEST_GAP_MS);
+                }
             }
         }
         sleep_ms(200);
