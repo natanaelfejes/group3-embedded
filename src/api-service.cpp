@@ -114,6 +114,7 @@ err_t make_put_request(const char* server_name, int port, const char* uri, const
         "PUT %s HTTP/1.1\r\n"
         "Host: %s:%d\r\n"
         "Content-Type: application/json\r\n"
+        "X-Desk-Client: pico\r\n" // so the backend doesn't save the knob's height as the user's saved height
         "Content-Length: %zu\r\n"
         "Connection: close\r\n"
         "\r\n"
